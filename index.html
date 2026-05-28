@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>タバコ 生涯損失計算機 | LIFETIME SMOKING LOSS CALCULATOR</title>
+<meta name="description" content="タバコ代だけじゃない。医療費・生産性損失・受動喫煙コストを含めた本当の生涯損失と、失われる寿命を可視化。禁煙時の回収額もシミュレーション。">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0a0a0f;
+    --red: #ef4444;
+    --red-deep: #b91c1c;
+    --orange: #f97316;
+    --smoke: #78716c;
+    --smoke-light: #a8a29e;
+    --amber: #f59e0b;
+    --green: #22c55e;
+    --green-deep: #16a34a;
+    --cyan: #06b6d4;
+    --text: #f8fafc;
+    --text-dim: #a8a29e;
+    --text-mute: #6b6558;
+    --card-bg: #0f0a0a;
+    --card-bg-2: #16100f;
+    --border: #2d1b1b;
+    --border-strong: #3f2a2a;
+    --glow-red: rgba(239,68,68,0.6);
+    --glow-green: rgba(34,197,94,0.55);
+  }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 0%, rgba(239,68,68,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(120,113,108,0.10) 0%, transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    position: relative;
+  }
+
+  /* ===== SMOKE / ASH PARTICLES ===== */
+  .particles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  .ash {
+    position: absolute;
+    bottom: -20px;
+    width: 5px; height: 5px;
+    background: radial-gradient(circle, var(--smoke-light) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: ashRise linear infinite;
+    opacity: 0;
+  }
+  @keyframes ashRise {
+    0%   { transform: translateY(0) translateX(0) scale(0.6); opacity: 0; }
+    12%  { opacity: 0.5; }
+    50%  { transform: translateY(-50vh) translateX(var(--drift, 0)) scale(1.4); opacity: 0.35; }
+    100% { transform: translateY(-110vh) translateX(calc(var(--drift, 0) * 2)) scale(2.4); opacity: 0; filter: blur(4px); }
+  }
+
+  .app { max-width: 480px; margin: 0 auto; padding: 0 16px 60px; position: relative; z-index: 2; }
+
+  /* ===== HEADER ===== */
+  header.hero { padding: 32px 4px 8px; text-align: center; }
+  .label-en {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700; font-size: 10px;
+    letter-spacing: 0.18em; color: var(--red);
+    display: inline-block; padding: 5px 12px;
+    border: 1px solid var(--red); border-radius: 4px;
+    margin-bottom: 18px;
+    animation: labelBlink 2.5s ease-in-out infinite;
+  }
+  @keyframes labelBlink {
+    0%, 100% { opacity: 0.55; box-shadow: 0 0 0 rgba(239,68,68,0); }
+    50%      { opacity: 1; box-shadow: 0 0 20px var(--glow-red); }
+  }
+  h1.hero-title {
+    font-family: 'Orbitron', 'Noto Sans JP', sans-serif;
+    font-weight: 900; font-size: 27px; line-height: 1.3;
+    background: linear-gradient(135deg, #fff 0%, #fecaca 50%, #fca5a5 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    margin-bottom: 6px;
+  }
+  .hero-sub { color: var(--smoke-light); font-size: 13.5px; margin-bottom: 18px; }
+
+  /* ===== HEADER VISUAL: CIGARETTE + SMOKE ===== */
+  .cig-wrap { position: relative; width: 160px; height: 90px; margin: 6px auto 14px; }
+  .cig-svg { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 140px; }
+  .cig-smoke {
+    position: absolute;
+    bottom: 50px; left: 50%;
+    width: 6px; height: 6px;
+    background: radial-gradient(circle, rgba(168,162,158,0.6) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: cigSmoke 3s ease-out infinite;
+  }
+  .cig-smoke:nth-child(2) { animation-delay: 0.6s; left: 48%; }
+  .cig-smoke:nth-child(3) { animation-delay: 1.2s; left: 52%; }
+  .cig-smoke:nth-child(4) { animation-delay: 1.8s; left: 49%; }
+  .cig-smoke:nth-child(5) { animation-delay: 2.4s; left: 51%; }
+  @keyframes cigSmoke {
+    0%   { transform: translateY(0) translateX(-50%) scale(0.5); opacity: 0; }
+    15%  { opacity: 0.6; }
+    100% { transform: translateY(-70px) translateX(calc(-50% + 14px)) scale(3.5); opacity: 0; filter: blur(5px); }
+  }
+  .cig-ember { animation: emberGlow 1.8s ease-in-out infinite; }
+  @keyframes emberGlow {
+    0%, 100% { opacity: 0.8; }
+    50%      { opacity: 1; filter: drop-shadow(0 0 6px var(--orange)); }
+  }
+
+  .impact-box {
+    background: linear-gradient(135deg, rgba(239,68,68,0.14), rgba(120,113,108,0.06));
+    border: 1px solid var(--red); border-radius: 12px;
+    padding: 16px 14px; margin: 16px 0 14px; text-align: left;
+    box-shadow: 0 0 28px rgba(239,68,68,0.12);
+    opacity: 0; animation: fadeUp 1.0s ease 0.3s forwards;
+  }
+  .impact-box .num { font-family: 'Orbitron', sans-serif; color: var(--red); font-weight: 900; font-size: 18px; }
+  .impact-box p { font-size: 14px; color: var(--text); line-height: 1.8; }
+
+  .desc-text {
+    font-size: 13px; color: var(--text-dim); text-align: left;
+    margin-bottom: 22px; padding: 0 4px; line-height: 1.7;
+    opacity: 0; animation: fadeUp 1.0s ease 0.5s forwards;
+  }
+
+  /* ===== PROGRESS ===== */
+  .progress { display: flex; gap: 6px; margin: 14px 0 18px; }
+  .prog-seg { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; position: relative; }
+  .prog-seg.active { background: linear-gradient(90deg, var(--red), var(--orange)); box-shadow: 0 0 12px var(--glow-red); }
+  .prog-seg.active::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation: shimmer 2s linear infinite;
+  }
+  @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+  /* ===== STEP ===== */
+  .step {
+    background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px 16px; margin-bottom: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4); animation: fadeUp 0.5s ease;
+  }
+  .step[hidden] { display: none; }
+  .step-label { font-family: 'Orbitron', sans-serif; font-size: 11px; letter-spacing: 0.16em; color: var(--red); font-weight: 700; margin-bottom: 4px; }
+  .step-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 16px; line-height: 1.4; }
+
+  /* ===== FIELDS ===== */
+  .field { margin-bottom: 22px; }
+  .field-label { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .field-sub { font-size: 11.5px; color: var(--text-mute); margin-top: -6px; margin-bottom: 8px; }
+  .req { background: var(--red); color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
+
+  /* ===== NUMBER INPUT ===== */
+  .num-input {
+    width: 100%; padding: 14px 16px;
+    background: var(--card-bg-2); border: 1px solid var(--border-strong);
+    border-radius: 10px; color: var(--text);
+    font-family: 'Orbitron', sans-serif; font-size: 17px; font-weight: 700;
+    min-height: 50px; text-align: center; letter-spacing: 0.04em;
+  }
+  .num-input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 18px var(--glow-red); }
+  .num-input::placeholder { color: var(--text-mute); font-weight: 400; }
+  .input-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ===== OPTIONS ===== */
+  .options { display: grid; gap: 8px; }
+  .opt {
+    background: var(--card-bg-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 13px 14px; color: var(--text);
+    font-size: 13.5px; font-weight: 500; cursor: pointer; text-align: left;
+    transition: all 0.18s; min-height: 48px; display: flex; align-items: center;
+    gap: 8px; width: 100%; font-family: inherit; line-height: 1.5;
+  }
+  .opt:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .opt:active { transform: scale(0.98); }
+  .opt.selected {
+    background: linear-gradient(135deg, rgba(239,68,68,0.22), rgba(249,115,22,0.08));
+    border-color: var(--red); color: #fff; box-shadow: 0 0 18px var(--glow-red);
+  }
+  .opt.selected::after { content: '✓'; margin-left: auto; color: var(--red); font-weight: 900; font-size: 16px; text-shadow: 0 0 8px var(--red); }
+
+  /* ===== CHECK ITEM ===== */
+  .chk-item {
+    background: var(--card-bg-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 12px; cursor: pointer;
+    transition: all 0.18s; font-size: 13.5px; min-height: 46px;
+  }
+  .chk-item:hover { border-color: var(--border-strong); }
+  .chk-item.checked { background: rgba(239,68,68,0.10); border-color: var(--red); }
+  .chk-box {
+    width: 20px; height: 20px; border: 2px solid var(--border-strong);
+    border-radius: 4px; flex-shrink: 0; display: flex; align-items: center;
+    justify-content: center; transition: all 0.15s;
+  }
+  .chk-item.checked .chk-box { background: var(--red); border-color: var(--red); }
+  .chk-box::after {
+    content: ''; width: 6px; height: 10px;
+    border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+    transform: rotate(45deg) scale(0); transition: transform 0.15s;
+  }
+  .chk-item.checked .chk-box::after { transform: rotate(45deg) scale(1); }
+  .chk-text { color: var(--text); line-height: 1.5; flex: 1; }
+
+  /* ===== SLIDER ===== */
+  .slider-group { padding: 14px; background: var(--card-bg-2); border: 1px solid var(--border); border-radius: 12px; }
+  .slider-val-display {
+    text-align: center; font-family: 'Orbitron', sans-serif; font-weight: 900;
+    color: var(--orange); font-size: 28px; margin-bottom: 8px;
+    text-shadow: 0 0 12px rgba(249,115,22,0.5); letter-spacing: 0.04em;
+  }
+  .slider-val-display .yen { font-size: 18px; opacity: 0.8; margin-left: 2px; }
+  .slider-bar { height: 6px; background: var(--border); border-radius: 3px; margin: 6px 0 4px; overflow: hidden; }
+  .slider-bar-fill { height: 100%; border-radius: 3px; transition: width 0.15s; background: linear-gradient(90deg, var(--amber), var(--orange), var(--red)); width: 30%; }
+  .slider { width: 100%; -webkit-appearance: none; appearance: none; height: 28px; background: transparent; margin-top: 4px; }
+  .slider::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--amber), var(--red)); border-radius: 2px; }
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 24px; height: 24px; background: var(--orange);
+    border: 3px solid #fff; border-radius: 50%; cursor: pointer; margin-top: -10px;
+    box-shadow: 0 0 16px var(--orange), 0 0 32px rgba(249,115,22,0.4); transition: transform 0.1s;
+  }
+  .slider::-webkit-slider-thumb:active { transform: scale(1.2); }
+  .slider::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--amber), var(--red)); border-radius: 2px; }
+  .slider::-moz-range-thumb { width: 24px; height: 24px; background: var(--orange); border: 3px solid #fff; border-radius: 50%; cursor: pointer; box-shadow: 0 0 16px var(--orange); }
+  .slider-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-mute); margin-top: 2px; }
+
+  /* ===== NAV ===== */
+  .nav-row { display: flex; gap: 10px; margin-top: 24px; }
+  .btn { flex: 1; padding: 16px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; border: none; font-family: inherit; transition: all 0.18s; min-height: 54px; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--red), var(--orange)); color: #fff;
+    box-shadow: 0 6px 18px rgba(239,68,68,0.45), inset 0 1px 0 rgba(255,255,255,0.2);
+    position: relative; overflow: hidden;
+  }
+  .btn-primary::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+    transform: translateX(-100%); animation: btnShine 3s infinite;
+  }
+  @keyframes btnShine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+
+  /* ===== ERROR ===== */
+  .err {
+    background: rgba(239,68,68,0.10); color: var(--red); border: 1px solid var(--red);
+    padding: 11px 14px; border-radius: 8px; font-size: 13px; margin-top: 12px;
+    text-align: center; animation: shake 0.4s ease;
+  }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+  /* ===== RESULT SECTIONS ===== */
+  .result-section {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px;
+    padding: 22px 16px; margin-bottom: 14px; opacity: 0; transform: translateY(20px);
+    animation: fadeUp 0.6s ease forwards; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+  .result-section.hope { border-color: var(--green); box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 0 40px rgba(34,197,94,0.06); }
+
+  .res-label { font-family: 'Orbitron', sans-serif; font-size: 10.5px; letter-spacing: 0.18em; color: var(--red); font-weight: 700; margin-bottom: 4px; animation: labelBlink 2.5s ease-in-out infinite; display: inline-block; }
+  .res-label.green { color: var(--green); }
+  .res-title { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 14px; line-height: 1.4; }
+
+  /* ===== MAIN SCORE ===== */
+  .score-hero { text-align: center; padding: 16px 0 6px; }
+  .score-num {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 56px; line-height: 1;
+    color: var(--text); text-shadow: 0 0 24px var(--glow-red), 0 0 48px rgba(239,68,68,0.4);
+    display: inline-block; letter-spacing: -0.02em;
+  }
+  .score-yen { font-size: 26px; color: var(--red); margin-right: 4px; font-weight: 700; }
+  .score-comment {
+    margin-top: 16px; padding: 14px;
+    background: var(--card-bg-2); border-left: 3px solid var(--red);
+    border-radius: 0 10px 10px 0; font-size: 13.5px; line-height: 1.75; color: var(--text); text-align: left;
+  }
+
+  /* ===== BREAKDOWN ===== */
+  .bd-bar { width: 100%; height: 40px; margin: 12px 0; border-radius: 10px; overflow: hidden; display: flex; background: var(--card-bg-2); border: 1px solid var(--border); }
+  .bd-seg { height: 100%; transition: width 1.5s cubic-bezier(0.16,1,0.3,1); width: 0; }
+  .bd-seg.s-cig { background: linear-gradient(90deg, var(--red-deep), var(--red)); }
+  .bd-seg.s-med { background: linear-gradient(90deg, var(--red), var(--orange)); }
+  .bd-seg.s-prod { background: linear-gradient(90deg, var(--orange), var(--amber)); }
+  .bd-seg.s-2nd { background: linear-gradient(90deg, var(--smoke), var(--smoke-light)); }
+  .bd-legend { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .bd-leg { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--card-bg-2); border-radius: 8px; font-size: 12.5px; }
+  .bd-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  .bd-name { flex: 1; color: var(--text); font-weight: 600; }
+  .bd-val { font-family: 'Orbitron', sans-serif; font-weight: 700; color: var(--text); text-align: right; font-size: 12px; }
+  .bd-val small { color: var(--text-dim); font-size: 10.5px; display: block; }
+
+  /* ===== LIFE COUNTDOWN ===== */
+  .life-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .life-cell {
+    padding: 16px 4px; background: var(--card-bg-2); border: 1px solid var(--red);
+    border-radius: 12px; text-align: center; position: relative; overflow: hidden;
+    box-shadow: inset 0 0 20px rgba(239,68,68,0.08);
+  }
+  .life-cell-num { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 32px; color: var(--red); line-height: 1; text-shadow: 0 0 14px var(--glow-red); }
+  .life-cell-unit { font-size: 11px; color: var(--text-dim); margin-top: 6px; font-weight: 500; }
+  .life-cell-label { font-family: 'Orbitron', sans-serif; font-size: 8px; letter-spacing: 0.1em; color: var(--text-mute); margin-top: 2px; }
+  .life-live {
+    margin-top: 14px; padding: 16px 14px; text-align: center;
+    background: linear-gradient(135deg, rgba(239,68,68,0.12), rgba(120,113,108,0.05));
+    border: 1px solid var(--red); border-radius: 12px;
+    animation: liveGlow 2s ease-in-out infinite;
+  }
+  @keyframes liveGlow {
+    0%, 100% { box-shadow: 0 0 16px rgba(239,68,68,0.15); }
+    50%      { box-shadow: 0 0 30px rgba(239,68,68,0.4); }
+  }
+  .life-live-label { font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+  .life-live-hr { font-family: 'Orbitron', sans-serif; font-weight: 700; color: var(--orange); font-size: 16px; margin-bottom: 10px; }
+  .life-live-counter {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 26px; color: var(--red);
+    text-shadow: 0 0 12px var(--glow-red); letter-spacing: 0.02em;
+  }
+  .life-live-sub { font-size: 10.5px; color: var(--text-mute); margin-top: 6px; }
+
+  /* ===== CONVERSION CARDS ===== */
+  .conv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .conv-card {
+    padding: 14px 12px; background: var(--card-bg-2); border: 1px solid var(--orange);
+    border-radius: 12px; text-align: center; opacity: 0; transform: translateY(20px);
+    animation: cardFade 0.5s ease forwards; transition: transform 0.2s; position: relative; overflow: hidden;
+  }
+  .conv-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at top right, rgba(249,115,22,0.10), transparent 60%); pointer-events: none; }
+  .conv-card:hover { transform: translateY(-2px); border-color: #fff; }
+  @keyframes cardFade { to { opacity: 1; transform: translateY(0); } }
+  .conv-icon { font-size: 28px; margin-bottom: 6px; }
+  .conv-label { font-family: 'Orbitron', sans-serif; font-size: 8.5px; letter-spacing: 0.12em; color: var(--text-dim); margin-bottom: 4px; font-weight: 700; }
+  .conv-num { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 26px; color: var(--orange); line-height: 1; text-shadow: 0 0 12px rgba(249,115,22,0.5); }
+  .conv-num .small { font-size: 13px; opacity: 0.85; margin-left: 2px; }
+  .conv-jp { font-size: 11px; color: var(--text); margin-top: 6px; font-weight: 500; line-height: 1.4; }
+
+  /* ===== QUIT SIMULATION (HOPE) ===== */
+  .quit-headline {
+    text-align: center; padding: 16px; margin-bottom: 14px;
+    background: linear-gradient(135deg, rgba(34,197,94,0.14), rgba(6,182,212,0.05));
+    border: 1px solid var(--green); border-radius: 12px;
+  }
+  .quit-headline-label { font-size: 12.5px; color: var(--text-dim); margin-bottom: 6px; }
+  .quit-headline-num { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 40px; color: var(--green); line-height: 1; text-shadow: 0 0 16px var(--glow-green); }
+  .quit-headline-yen { font-size: 22px; }
+  .qt-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 12.5px; }
+  .qt-year { width: 56px; flex-shrink: 0; font-family: 'Orbitron', sans-serif; font-weight: 700; color: var(--text); font-size: 13px; text-align: right; }
+  .qt-bar { flex: 1; height: 28px; background: var(--card-bg-2); border-radius: 8px; position: relative; overflow: hidden; border: 1px solid var(--border); }
+  .qt-fill { height: 100%; width: 0; border-radius: 8px; transition: width 1.3s cubic-bezier(0.16,1,0.3,1); background: linear-gradient(90deg, var(--green-deep), var(--green)); box-shadow: 0 0 14px var(--glow-green); }
+  .qt-amount { width: 96px; text-align: right; flex-shrink: 0; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 13px; color: var(--green); }
+  .quit-note { margin-top: 14px; padding: 14px; background: rgba(34,197,94,0.08); border-left: 3px solid var(--green); border-radius: 0 10px 10px 0; font-size: 13px; line-height: 1.75; color: var(--text); }
+  .quit-note b { color: var(--green); }
+
+  /* ===== EXPERT BANNER ===== */
+  .expert-banner {
+    background: linear-gradient(135deg, rgba(239,68,68,0.14), rgba(249,115,22,0.06));
+    border: 1px solid var(--red); padding: 14px; border-radius: 10px; margin: 14px 0;
+    font-size: 13px; line-height: 1.7; color: var(--text); box-shadow: 0 0 18px rgba(239,68,68,0.15);
+  }
+  .expert-banner b { color: var(--red); }
+  .expert-banner.strong { animation: warnGlow 2.5s ease-in-out infinite; }
+  @keyframes warnGlow { 0%, 100% { box-shadow: 0 0 18px rgba(239,68,68,0.15); } 50% { box-shadow: 0 0 32px rgba(239,68,68,0.45); } }
+
+  /* ===== DISCLAIMER ===== */
+  .disclaimer {
+    background: linear-gradient(135deg, rgba(120,113,108,0.10), rgba(120,113,108,0.04));
+    border: 1px solid var(--smoke); padding: 14px; border-radius: 10px;
+    font-size: 12px; color: var(--text-dim); line-height: 1.7;
+  }
+  .disclaimer b { color: var(--smoke-light); }
+
+  /* ===== SERIES ===== */
+  .series-list { display: flex; flex-direction: column; gap: 8px; }
+  .series-item {
+    padding: 12px 14px; background: var(--card-bg-2); border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; color: var(--text); line-height: 1.5; display: block; text-decoration: none; transition: all 0.18s;
+  }
+  .series-item:hover { border-color: var(--red); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(239,68,68,0.15); }
+  .series-item .price { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; margin-right: 6px; font-family: 'Orbitron', sans-serif; }
+  .price-free { background: var(--green); color: #fff; }
+  .series-item small { display: block; color: var(--text-dim); font-size: 11.5px; margin-top: 3px; }
+
+  /* ===== SHARE ===== */
+  .share-box { background: var(--card-bg-2); border: 1px dashed var(--border-strong); border-radius: 10px; padding: 14px; margin: 10px 0; }
+  .share-text { font-size: 12.5px; color: var(--text); line-height: 1.7; white-space: pre-wrap; margin-bottom: 12px; word-break: break-word; }
+  .share-actions { display: flex; gap: 8px; }
+  .share-btn { flex: 1; padding: 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700; border: 1px solid var(--border-strong); background: var(--card-bg); color: var(--text); cursor: pointer; font-family: inherit; min-height: 44px; }
+  .share-btn.x { border-color: var(--cyan); color: var(--cyan); }
+  .share-btn:active { transform: scale(0.98); }
+
+  .restart-btn { display: block; width: 100%; margin-top: 12px; padding: 14px; border-radius: 10px; background: transparent; border: 1px solid var(--border-strong); color: var(--text-dim); font-family: inherit; font-size: 13px; cursor: pointer; min-height: 48px; transition: all 0.2s; }
+  .restart-btn:hover { border-color: var(--red); color: var(--red); }
+
+  /* ===== FOOTER ===== */
+  footer { margin-top: 30px; padding: 24px 12px; text-align: center; border-top: 1px solid var(--border); }
+  footer .brand { font-family: 'Orbitron', sans-serif; font-weight: 700; color: var(--red); font-size: 13px; letter-spacing: 0.06em; margin-bottom: 4px; text-shadow: 0 0 8px rgba(239,68,68,0.3); }
+  footer .sub { color: var(--text-mute); font-size: 11px; }
+
+  @media (max-width: 360px) {
+    .score-num { font-size: 46px; }
+    .life-cell-num { font-size: 26px; }
+    h1.hero-title { font-size: 23px; }
+    .conv-num { font-size: 22px; }
+    .quit-headline-num { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="hero">
+    <div class="label-en">LIFETIME SMOKING LOSS CALCULATOR</div>
+    <h1 class="hero-title">タバコ<br>生涯損失計算機</h1>
+    <div class="hero-sub">あなたの喫煙コスト、本当に知っていますか？</div>
+
+    <div class="cig-wrap">
+      <div class="cig-smoke"></div>
+      <div class="cig-smoke"></div>
+      <div class="cig-smoke"></div>
+      <div class="cig-smoke"></div>
+      <div class="cig-smoke"></div>
+      <svg class="cig-svg" viewBox="0 0 140 40" xmlns="http://www.w3.org/2000/svg">
+        <!-- cigarette body -->
+        <rect x="6" y="18" width="104" height="14" rx="2" fill="#f5f5f0"/>
+        <!-- filter -->
+        <rect x="92" y="18" width="22" height="14" rx="2" fill="#d4a373"/>
+        <rect x="92" y="18" width="3" height="14" fill="#c89465"/>
+        <!-- ember -->
+        <rect class="cig-ember" x="2" y="18" width="6" height="14" rx="2" fill="#f97316"/>
+        <rect class="cig-ember" x="0" y="21" width="4" height="8" rx="2" fill="#ef4444"/>
+        <!-- band lines -->
+        <rect x="88" y="18" width="1.5" height="14" fill="#999"/>
+        <rect x="90" y="18" width="1.5" height="14" fill="#999"/>
+      </svg>
+    </div>
+
+    <div class="impact-box">
+      <p>タバコ1本で、寿命が約 <span class="num">11分</span> 縮む。<br>1日1箱を30年続けると——</p>
+    </div>
+
+    <div class="desc-text">
+      タバコ代だけじゃない。<br>
+      医療費・生産性損失・失われた時間。<br>
+      3つの隠れコストを含めた「本当の損失」を出します。
+    </div>
+  </header>
+
+  <div class="progress" id="progress">
+    <div class="prog-seg active"></div>
+    <div class="prog-seg"></div>
+  </div>
+
+  <!-- ============ STEP 1 ============ -->
+  <section class="step" id="step-1">
+    <div class="step-label">STEP 01 ・ YOUR SMOKING DATA</div>
+    <div class="step-title">あなたの喫煙データを入力</div>
+
+    <div class="field">
+      <div class="field-label">年齢と喫煙開始年齢 <span class="req">必須</span></div>
+      <div class="input-pair">
+        <input type="number" inputmode="numeric" class="num-input" id="ageInput" placeholder="現在 例35" min="15" max="80">
+        <input type="number" inputmode="numeric" class="num-input" id="startInput" placeholder="開始 例20" min="10" max="70">
+      </div>
+      <div class="field-sub" style="margin-top:8px">左：現在の年齢（15〜80）／ 右：吸い始めた年齢（10〜70）</div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">1日の喫煙本数 <span class="req">必須</span></div>
+      <div class="options" id="optDaily"></div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">1箱の価格 <span class="req">必須</span></div>
+      <div class="slider-group">
+        <div class="slider-val-display" id="priceDisplay">580<span class="yen">円</span></div>
+        <div class="slider-bar"><div class="slider-bar-fill" id="priceBar"></div></div>
+        <input type="range" class="slider" id="priceSlider" min="400" max="1000" value="580" step="50">
+        <div class="slider-ends"><span>400円</span><span>1,000円</span></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">今後何年間、喫煙を続ける予定か <span class="req">必須</span></div>
+      <div class="options" id="optFuture"></div>
+    </div>
+
+    <div id="err-1"></div>
+    <div class="nav-row">
+      <button class="btn btn-primary" onclick="nextStep(1)">次へ進む →</button>
+    </div>
+  </section>
+
+  <!-- ============ STEP 2 ============ -->
+  <section class="step" id="step-2" hidden>
+    <div class="step-label">STEP 02 ・ HIDDEN COST FACTORS</div>
+    <div class="step-title">隠れコストを計算するために</div>
+
+    <div class="field">
+      <div class="field-label">月収の目安 <span class="req">必須</span></div>
+      <div class="field-sub">生産性損失（喫煙中の離席・集中力低下）の計算に使います</div>
+      <div class="options" id="optIncome"></div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">同居している家族はいますか？ <span class="req">必須</span></div>
+      <div class="options" id="optFamily"></div>
+    </div>
+
+    <div class="field">
+      <div class="field-label">喫煙場所（複数選択可）</div>
+      <div id="chkLocations"></div>
+    </div>
+
+    <div id="err-2"></div>
+    <div class="nav-row">
+      <button class="btn btn-ghost" onclick="prevStep(2)">← 戻る</button>
+      <button class="btn btn-primary" onclick="calcAndShow()">損失を計算する →</button>
+    </div>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <div id="result" hidden></div>
+
+  <footer>
+    <div class="brand">Takuma | 人生を数値化するメディア</div>
+    <div class="sub">© LIFETIME SMOKING LOSS CALCULATOR</div>
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   ASH / SMOKE PARTICLES
+============================================================ */
+(function makeParticles() {
+  const root = document.getElementById('particles');
+  const n = 22;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('div');
+    p.className = 'ash';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.setProperty('--drift', (Math.random() * 50 - 25) + 'px');
+    p.style.animationDuration = (14 + Math.random() * 12) + 's';
+    p.style.animationDelay = -(Math.random() * 24) + 's';
+    root.appendChild(p);
+  }
+})();
+
+/* ============================================================
+   STATE
+============================================================ */
+const state = {
+  step: 1,
+  age: null, startAge: null,
+  daily: null, packPrice: 580, future: null,
+  income: null, family: null, locations: [],
+};
+
+/* ============================================================
+   MASTER DATA
+============================================================ */
+const DAILY = [
+  { id: 'd1', label: '1〜5本（軽め）',          v: 3 },
+  { id: 'd2', label: '6〜10本（半箱）',         v: 8 },
+  { id: 'd3', label: '11〜20本（1箱）',         v: 15 },
+  { id: 'd4', label: '21〜30本（1箱半）',       v: 25 },
+  { id: 'd5', label: '31本以上（ヘビースモーカー）', v: 35 },
+];
+const FUTURE = [
+  { id: 'quit',    label: 'すでに禁煙済み（損失の確認のみ）', y: 0 },
+  { id: 'f1',      label: 'あと1〜5年',    y: 3 },
+  { id: 'f2',      label: 'あと5〜10年',   y: 7.5 },
+  { id: 'f3',      label: 'あと10〜20年',  y: 15 },
+  { id: 'forever', label: '一生やめない',  y: -1 }, // computed
+];
+const INCOME = [
+  { id: 'i1', label: '15万円未満',    v: 120000 },
+  { id: 'i2', label: '15〜25万円',    v: 200000 },
+  { id: 'i3', label: '25〜35万円',    v: 300000 },
+  { id: 'i4', label: '35〜50万円',    v: 425000 },
+  { id: 'i5', label: '50万円以上',    v: 600000 },
+];
+const FAMILY = [
+  { id: 'alone',    label: '一人暮らし' },
+  { id: 'partner',  label: 'パートナーのみ' },
+  { id: 'children', label: '子供がいる' },
+  { id: 'parents',  label: '親・祖父母がいる' },
+  { id: 'multiple', label: '複数いる' },
+];
+const LOCATIONS = [
+  { id: 'home', label: '自宅で吸う' },
+  { id: 'out',  label: '職場・外出先で吸う' },
+  { id: 'car',  label: '車の中で吸う' },
+];
+
+/* ============================================================
+   INIT STEP 1
+============================================================ */
+(function init1() {
+  document.getElementById('optDaily').innerHTML = DAILY.map(d =>
+    `<button class="opt" data-id="${d.id}" onclick="pickDaily('${d.id}')">${escapeHtml(d.label)}</button>`).join('');
+  document.getElementById('optFuture').innerHTML = FUTURE.map(f =>
+    `<button class="opt" data-id="${f.id}" onclick="pickFuture('${f.id}')">${escapeHtml(f.label)}</button>`).join('');
+  document.getElementById('ageInput').addEventListener('input', e => state.age = parseInt(e.target.value) || null);
+  document.getElementById('startInput').addEventListener('input', e => state.startAge = parseInt(e.target.value) || null);
+
+  const ps = document.getElementById('priceSlider'), pd = document.getElementById('priceDisplay'), pb = document.getElementById('priceBar');
+  ps.addEventListener('input', e => {
+    const v = parseInt(e.target.value);
+    state.packPrice = v;
+    pd.innerHTML = v.toLocaleString() + '<span class="yen">円</span>';
+    pb.style.width = ((v - 400) / 600 * 100) + '%';
+  });
+  pb.style.width = ((580 - 400) / 600 * 100) + '%';
+})();
+function pickDaily(id) { state.daily = id; document.querySelectorAll('#optDaily .opt').forEach(b => b.classList.toggle('selected', b.dataset.id === id)); }
+function pickFuture(id) { state.future = id; document.querySelectorAll('#optFuture .opt').forEach(b => b.classList.toggle('selected', b.dataset.id === id)); }
+
+/* ============================================================
+   INIT STEP 2
+============================================================ */
+(function init2() {
+  document.getElementById('optIncome').innerHTML = INCOME.map(i =>
+    `<button class="opt" data-id="${i.id}" onclick="pickIncome('${i.id}')">${escapeHtml(i.label)}</button>`).join('');
+  document.getElementById('optFamily').innerHTML = FAMILY.map(f =>
+    `<button class="opt" data-id="${f.id}" onclick="pickFamily('${f.id}')">${escapeHtml(f.label)}</button>`).join('');
+  document.getElementById('chkLocations').innerHTML = LOCATIONS.map(l => `
+    <div class="chk-item" data-id="${l.id}" onclick="toggleLocation('${l.id}')">
+      <div class="chk-box"></div><div class="chk-text">${escapeHtml(l.label)}</div>
+    </div>`).join('');
+})();
+function pickIncome(id) { state.income = id; document.querySelectorAll('#optIncome .opt').forEach(b => b.classList.toggle('selected', b.dataset.id === id)); }
+function pickFamily(id) { state.family = id; document.querySelectorAll('#optFamily .opt').forEach(b => b.classList.toggle('selected', b.dataset.id === id)); }
+function toggleLocation(id) {
+  const at = state.locations.indexOf(id);
+  if (at >= 0) state.locations.splice(at, 1); else state.locations.push(id);
+  document.querySelector(`#chkLocations .chk-item[data-id="${id}"]`).classList.toggle('checked', state.locations.includes(id));
+}
+
+/* ============================================================
+   NAVIGATION
+============================================================ */
+function nextStep(cur) {
+  const errEl = document.getElementById('err-' + cur);
+  errEl.innerHTML = '';
+  if (cur === 1) {
+    if (!state.age || state.age < 15 || state.age > 80) { errEl.innerHTML = '<div class="err">⚠️ 現在の年齢を15〜80で入力してください</div>'; return; }
+    if (!state.startAge || state.startAge < 10 || state.startAge > 70) { errEl.innerHTML = '<div class="err">⚠️ 喫煙開始年齢を10〜70で入力してください</div>'; return; }
+    if (state.startAge > state.age) { errEl.innerHTML = '<div class="err">⚠️ 喫煙開始年齢が現在の年齢を超えています</div>'; return; }
+    if (!state.daily) { errEl.innerHTML = '<div class="err">⚠️ 1日の喫煙本数を選択してください</div>'; return; }
+    if (!state.future) { errEl.innerHTML = '<div class="err">⚠️ 今後の喫煙予定を選択してください</div>'; return; }
+  }
+  switchStep(cur + 1);
+}
+function prevStep(cur) { switchStep(cur - 1); }
+function switchStep(target) {
+  state.step = target;
+  document.getElementById('step-1').hidden = (target !== 1);
+  document.getElementById('step-2').hidden = (target !== 2);
+  document.getElementById('result').hidden = (target !== 3);
+  document.querySelectorAll('#progress .prog-seg').forEach((s, i) => s.classList.toggle('active', i < target));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ============================================================
+   CALCULATION
+============================================================ */
+let lifeTimer = null;
+function calculate() {
+  const pastYears = Math.max(0, state.age - state.startAge);
+  const daily = DAILY.find(d => d.id === state.daily).v;
+  const perCig = state.packPrice / 20;
+
+  const fObj = FUTURE.find(f => f.id === state.future);
+  let futureYears = fObj.y;
+  if (futureYears === -1) futureYears = Math.max(0, 82 - state.age); // 一生やめない
+  const totalYears = pastYears + futureYears;
+
+  const income = INCOME.find(i => i.id === state.income).v;
+  const hourlyRate = income / 160;
+
+  // A. past cigarette cost
+  const A = daily * perCig * 365 * pastYears;
+  // B. future cigarette cost
+  const B = daily * perCig * 365 * futureYears;
+  // C. medical (total years)
+  const C = totalYears * 175000;
+  const C_future = futureYears * 175000;
+  // D. productivity (6 min/cig)
+  const dailyProdMin = daily * 6;
+  const D = (dailyProdMin * 365 * totalYears / 60) * hourlyRate;
+  const D_future = (dailyProdMin * 365 * futureYears / 60) * hourlyRate;
+  // E. secondhand
+  let annualE = 0;
+  if (state.family !== 'alone') annualE += 50000;
+  if (state.locations.includes('home')) annualE += 30000;
+  if (state.family === 'children') annualE += 30000;
+  const E = annualE * totalYears;
+
+  // F. life loss
+  const totalCigs = daily * 365 * totalYears;
+  const lifeLossMin = totalCigs * 11;
+  const lifeLossDays = lifeLossMin / (60 * 24);
+  const lifeLossMonths = lifeLossDays / 30;
+  const lifeLossYears = lifeLossDays / 365;
+
+  // life loss rate (real-time)
+  const lifePerHourMin = daily * 11 / 24;     // minutes of life per real hour
+  const lifePerSec = daily * 11 * 60 / 86400; // seconds of life per real second
+
+  // G. annual saving (quit simulation base)
+  const annualCig = daily * perCig * 365;
+  const annualMedical = 175000;
+  const annualProd = (dailyProdMin * 365 / 60) * hourlyRate;
+  const annualSaving = annualCig + annualMedical + annualProd;
+
+  const cigTotal = A + B;
+  const total = A + B + C + D + E;
+
+  return {
+    pastYears, futureYears, totalYears, daily,
+    A, B, C, D, E, cigTotal, total,
+    C_future, D_future,
+    lifeLossMin, lifeLossDays, lifeLossMonths, lifeLossYears,
+    lifePerHourMin, lifePerSec,
+    annualSaving,
+    isQuit: state.future === 'quit',
+  };
+}
+
+/* ============================================================
+   RENDER RESULT
+============================================================ */
+function calcAndShow() {
+  const errEl = document.getElementById('err-2');
+  errEl.innerHTML = '';
+  if (!state.income) { errEl.innerHTML = '<div class="err">⚠️ 月収の目安を選択してください</div>'; return; }
+  if (!state.family) { errEl.innerHTML = '<div class="err">⚠️ 同居家族を選択してください</div>'; return; }
+
+  const r = calculate();
+
+  // Main comment
+  let comment;
+  if (r.total < 5000000) comment = 'まだ気づけるタイミングです。数字を知った今が、何かを変えられる地点です。';
+  else if (r.total < 10000000) comment = '10年分の給料が、煙になりました。ただ、これからの煙はまだ止められます。';
+  else if (r.total < 20000000) comment = '家が買える金額が、消えていきます。この数字は、未来を変える材料にもなります。';
+  else comment = 'この数字を、直視してください。そして、ここからの損失は、あなたが選べます。';
+
+  // Breakdown ratios
+  const t = r.total || 1;
+  const rCig = r.cigTotal / t * 100;
+  const rMed = r.C / t * 100;
+  const rProd = r.D / t * 100;
+  const r2nd = r.E / t * 100;
+
+  // Conversions
+  const travel = r.total / 25000;
+  const rent = r.total / 80000;
+  const invest = r.total * Math.pow(1.05, 20); // 20yr @ 5%
+  const dining = r.total / 2000;
+
+  // Quit simulation
+  const q1 = r.annualSaving * 1, q3 = r.annualSaving * 3, q5 = r.annualSaving * 5, q10 = r.annualSaving * 10;
+
+  // Expert (life loss >= 2 years)
+  const expertNeeded = r.lifeLossYears >= 2;
+  const expertStrong = r.lifeLossYears >= 5;
+  const expertHTML = expertNeeded ? `
+    <div class="expert-banner ${expertStrong ? 'strong' : ''}">
+      <b>禁煙外来という選択肢</b><br>
+      ${expertStrong ? '失われる寿命が大きく出ています。' : ''}禁煙は「意志の力」だけの問題ではありません。健康保険が使える禁煙外来では、医師のサポートと禁煙補助薬で成功率が大きく上がります。無理に今すぐではなく、選択肢として知っておいてください。
+    </div>` : '';
+
+  const html = `
+    <section class="result-section" style="animation-delay:0s">
+      <div class="res-label">LIFETIME TOTAL LOSS</div>
+      <div class="res-title">あなたの生涯喫煙損失</div>
+      <div class="score-hero">
+        <span class="score-yen">¥</span><span class="score-num" id="scoreNum">0</span>
+      </div>
+      <div class="score-comment">${escapeHtml(comment)}</div>
+    </section>
+
+    <section class="result-section" style="animation-delay:0.2s">
+      <div class="res-label">LOSS BREAKDOWN</div>
+      <div class="res-title">損失の内訳</div>
+      <div class="bd-bar">
+        <div class="bd-seg s-cig" data-w="${rCig}"></div>
+        <div class="bd-seg s-med" data-w="${rMed}"></div>
+        <div class="bd-seg s-prod" data-w="${rProd}"></div>
+        <div class="bd-seg s-2nd" data-w="${r2nd}"></div>
+      </div>
+      <div class="bd-legend">
+        <div class="bd-leg"><div class="bd-dot" style="background:var(--red)"></div><div class="bd-name">タバコ代</div><div class="bd-val">¥${Math.round(r.cigTotal).toLocaleString()}<small>${rCig.toFixed(0)}%</small></div></div>
+        <div class="bd-leg"><div class="bd-dot" style="background:var(--orange)"></div><div class="bd-name">増加医療費</div><div class="bd-val">¥${Math.round(r.C).toLocaleString()}<small>${rMed.toFixed(0)}%</small></div></div>
+        <div class="bd-leg"><div class="bd-dot" style="background:var(--amber)"></div><div class="bd-name">生産性損失</div><div class="bd-val">¥${Math.round(r.D).toLocaleString()}<small>${rProd.toFixed(0)}%</small></div></div>
+        <div class="bd-leg"><div class="bd-dot" style="background:var(--smoke-light)"></div><div class="bd-name">受動喫煙コスト</div><div class="bd-val">¥${Math.round(r.E).toLocaleString()}<small>${r2nd.toFixed(0)}%</small></div></div>
+      </div>
+    </section>
+
+    <section class="result-section" style="animation-delay:0.4s">
+      <div class="res-label">LIFE COUNTDOWN</div>
+      <div class="res-title">失われた寿命</div>
+      <div class="life-grid">
+        <div class="life-cell">
+          <div class="life-cell-num" id="lifeDays">0</div>
+          <div class="life-cell-unit">日</div>
+          <div class="life-cell-label">DAYS</div>
+        </div>
+        <div class="life-cell">
+          <div class="life-cell-num" id="lifeMonths">0</div>
+          <div class="life-cell-unit">ヶ月</div>
+          <div class="life-cell-label">MONTHS</div>
+        </div>
+        <div class="life-cell">
+          <div class="life-cell-num" id="lifeYears">0</div>
+          <div class="life-cell-unit">年</div>
+          <div class="life-cell-label">YEARS</div>
+        </div>
+      </div>
+      <div class="life-live">
+        <div class="life-live-label">現在も、こうしている間に</div>
+        <div class="life-live-hr">1時間ごとに約 ${r.lifePerHourMin.toFixed(1)} 分の寿命が失われています</div>
+        <div class="life-live-counter" id="liveCounter">0.0 秒</div>
+        <div class="life-live-sub">↑ このページを開いてから失われた寿命</div>
+      </div>
+    </section>
+
+    <section class="result-section" style="animation-delay:0.6s">
+      <div class="res-label">WHAT YOU COULD HAVE</div>
+      <div class="res-title">その損失で、本来できたこと</div>
+      <div class="conv-grid">
+        <div class="conv-card" style="animation-delay:0.7s">
+          <div class="conv-icon">✈️</div><div class="conv-label">TRAVEL</div>
+          <div class="conv-num">${Math.round(travel)}<span class="small">回</span></div>
+          <div class="conv-jp">海外旅行<br>2.5万円/回</div>
+        </div>
+        <div class="conv-card" style="animation-delay:0.85s">
+          <div class="conv-icon">🏠</div><div class="conv-label">RENT</div>
+          <div class="conv-num">${Math.round(rent)}<span class="small">ヶ月</span></div>
+          <div class="conv-jp">家賃<br>8万円/月</div>
+        </div>
+        <div class="conv-card" style="animation-delay:1.0s">
+          <div class="conv-icon">📈</div><div class="conv-label">INVEST</div>
+          <div class="conv-num">${(invest/10000).toFixed(0)}<span class="small">万</span></div>
+          <div class="conv-jp">年利5%<br>20年運用なら</div>
+        </div>
+        <div class="conv-card" style="animation-delay:1.15s">
+          <div class="conv-icon">🍽️</div><div class="conv-label">DINING</div>
+          <div class="conv-num">${Math.round(dining).toLocaleString()}<span class="small">回</span></div>
+          <div class="conv-jp">外食<br>2,000円/回</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="result-section hope" style="animation-delay:0.8s">
+      <div class="res-label green">IF YOU QUIT NOW</div>
+      <div class="res-title">今すぐ禁煙したら、取り戻せるもの</div>
+      <div class="quit-headline">
+        <div class="quit-headline-label">${r.isQuit ? 'あなたが禁煙を続けることで、10年で守られる金額' : '今日から10年禁煙を続けた場合の回収額'}</div>
+        <div class="quit-headline-num"><span class="quit-headline-yen">¥</span><span id="quitNum">0</span></div>
+      </div>
+      <div class="qt-row"><div class="qt-year">1年後</div><div class="qt-bar"><div class="qt-fill" data-w="10"></div></div><div class="qt-amount">¥${Math.round(q1).toLocaleString()}</div></div>
+      <div class="qt-row"><div class="qt-year">3年後</div><div class="qt-bar"><div class="qt-fill" data-w="30"></div></div><div class="qt-amount">¥${Math.round(q3).toLocaleString()}</div></div>
+      <div class="qt-row"><div class="qt-year">5年後</div><div class="qt-bar"><div class="qt-fill" data-w="50"></div></div><div class="qt-amount">¥${Math.round(q5).toLocaleString()}</div></div>
+      <div class="qt-row"><div class="qt-year">10年後</div><div class="qt-bar"><div class="qt-fill" data-w="100"></div></div><div class="qt-amount">¥${Math.round(q10).toLocaleString()}</div></div>
+      <div class="quit-note">
+        タバコをやめた瞬間から、肺の機能は回復を始めます。<br>
+        <b>数字は、今すぐ動き始めます。</b>
+      </div>
+      ${expertHTML}
+    </section>
+
+    <section class="result-section" style="animation-delay:1.0s">
+      <div class="res-label">SERIES</div>
+      <div class="res-title">🔗 人生損失シリーズ</div>
+      <div class="series-list">
+        <a class="series-item" href="../sumaho_misugi_sonshitsu/" target="_self"><span class="price price-free">無料</span>📱 スマホ見すぎ 人生損失計算機<small>スクロールに溶けた時間を可視化</small></a>
+        <a class="series-item" href="../tsukin_jikan_sonshitsu/" target="_self"><span class="price price-free">無料</span>🚃 通勤時間 人生損失 計算機<small>通勤に捧げた生涯時間を換算</small></a>
+        <a class="series-item" href="../nomikai_tsukiai_sonshitsu/" target="_self"><span class="price price-free">無料</span>🍺 飲み会・付き合い残業 人生損失計算機<small>断れない付き合いの代償</small></a>
+        <a class="series-item" href="../sakiokuri_cost_sonshitsu/" target="_self"><span class="price price-free">無料</span>🔥 先延ばしコスト 人生損失計算機<small>「あとで」の積み重ねを数値化</small></a>
+      </div>
+    </section>
+
+    <section class="result-section" style="animation-delay:1.2s">
+      <div class="res-label">DISCLAIMER</div>
+      <div class="res-title">⚠️ 免責事項</div>
+      <div class="disclaimer">
+        <b>寿命損失の計算はWHO・厚労省の公開データを参考にした推定値です。</b>個人の健康状態・遺伝・生活習慣によって実際の影響は異なり、他の可能性もあります。本ツールは<b>禁煙を強制するものではなく、参考値</b>としてご活用ください。医療的アドバイスが必要な場合は医師・禁煙外来にご相談ください。
+      </div>
+    </section>
+
+    <section class="result-section" style="animation-delay:1.3s">
+      <div class="res-label">SHARE</div>
+      <div class="res-title">結果をシェアする</div>
+      <div class="share-box">
+        <div class="share-text" id="shareText">私の生涯喫煙損失は ¥${Math.round(r.total).toLocaleString()} でした。
+失われる寿命は ${r.lifeLossYears.toFixed(1)}年。タバコ代だけじゃない、隠れコストまで含めた数字。
+でも今やめれば 10年で ¥${Math.round(q10).toLocaleString()} 取り戻せる。
+▶ タバコ 生涯損失計算機
+#タバコ #禁煙 #人生を数値化</div>
+        <div class="share-actions">
+          <button class="share-btn x" onclick="shareX(${Math.round(r.total)}, ${r.lifeLossYears.toFixed(1)})">𝕏 でシェア</button>
+          <button class="share-btn" onclick="copyShare()">テキストコピー</button>
+        </div>
+      </div>
+      <button class="restart-btn" onclick="restart()">↺ もう一度計算する</button>
+    </section>
+  `;
+
+  const result = document.getElementById('result');
+  result.innerHTML = html;
+  result.hidden = false;
+  document.getElementById('step-2').hidden = true;
+  document.querySelectorAll('#progress .prog-seg').forEach(s => s.classList.add('active'));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  // === ANIMATIONS ===
+  requestAnimationFrame(() => {
+    animateNumber('scoreNum', 0, Math.round(r.total), 2000);
+    animateNumber('lifeDays', 0, Math.round(r.lifeLossDays), 1800);
+    animateNumber('lifeMonths', 0, Math.round(r.lifeLossMonths), 1800);
+    animateDecimal('lifeYears', 0, r.lifeLossYears, 1800, 1);
+    animateNumber('quitNum', 0, Math.round(q10), 2000);
+
+    // breakdown bars
+    setTimeout(() => { document.querySelectorAll('.bd-seg').forEach(b => b.style.width = b.dataset.w + '%'); }, 300);
+    // quit bars staggered
+    const qf = document.querySelectorAll('.qt-fill');
+    qf.forEach((f, i) => setTimeout(() => f.style.width = f.dataset.w + '%', 500 + i * 200));
+
+    // life live counter
+    startLifeCounter(r.lifePerSec);
+  });
+}
+
+function startLifeCounter(lifePerSec) {
+  if (lifeTimer) cancelAnimationFrame(lifeTimer);
+  const el = document.getElementById('liveCounter');
+  if (!el) return;
+  const start = performance.now();
+  function tick(now) {
+    const elapsed = (now - start) / 1000;
+    const lifeLostSec = lifePerSec * elapsed;
+    el.textContent = formatLifeLost(lifeLostSec);
+    lifeTimer = requestAnimationFrame(tick);
+  }
+  lifeTimer = requestAnimationFrame(tick);
+}
+function formatLifeLost(sec) {
+  if (sec < 60) return sec.toFixed(1) + ' 秒';
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(0);
+  return m + ' 分 ' + s + ' 秒';
+}
+
+function animateNumber(elId, from, to, duration) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const start = performance.now();
+  function tick(now) {
+    const tt = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - tt, 3);
+    el.textContent = Math.round(from + (to - from) * eased).toLocaleString();
+    if (tt < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+function animateDecimal(elId, from, to, duration, dec) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const start = performance.now();
+  function tick(now) {
+    const tt = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - tt, 3);
+    el.textContent = (from + (to - from) * eased).toFixed(dec);
+    if (tt < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ============================================================
+   SHARE
+============================================================ */
+function shareX(total, years) {
+  const text = encodeURIComponent(
+    `私の生涯喫煙損失は ¥${total.toLocaleString()}、失われる寿命は ${years}年でした。\nタバコ代だけじゃない隠れコストまで含めた数字。\n#タバコ #禁煙 #人生を数値化\n`
+  );
+  const url = encodeURIComponent(location.href);
+  window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'noopener');
+}
+function copyShare() {
+  const tx = document.getElementById('shareText').innerText;
+  navigator.clipboard.writeText(tx).then(() => alert('コピーしました')).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = tx; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); document.body.removeChild(ta); alert('コピーしました');
+  });
+}
+
+/* ============================================================
+   RESTART
+============================================================ */
+function restart() {
+  if (lifeTimer) cancelAnimationFrame(lifeTimer);
+  state.age = null; state.startAge = null; state.daily = null; state.packPrice = 580;
+  state.future = null; state.income = null; state.family = null; state.locations = [];
+  document.getElementById('result').hidden = true;
+  document.getElementById('result').innerHTML = '';
+  document.getElementById('ageInput').value = '';
+  document.getElementById('startInput').value = '';
+  document.querySelectorAll('.opt').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.chk-item').forEach(b => b.classList.remove('checked'));
+  document.getElementById('priceSlider').value = 580;
+  document.getElementById('priceDisplay').innerHTML = '580<span class="yen">円</span>';
+  document.getElementById('priceBar').style.width = ((580 - 400) / 600 * 100) + '%';
+  switchStep(1);
+}
+
+/* ============================================================
+   UTIL
+============================================================ */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+</script>
+</body>
+</html>
